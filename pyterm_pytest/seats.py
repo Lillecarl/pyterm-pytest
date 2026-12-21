@@ -200,6 +200,39 @@ def _the_tree_under(roots) -> list:
     return found
 
 
+def what_the_tree_does(roots) -> str:
+    """
+    One line for each task of the trees under `roots`: its state, the
+    CPU it used in clock ticks, and what it waits for in the kernel.
+
+    For a wait that ran out with nothing logged: a task that is `T` was
+    stopped, one that is `S` with its ticks still waits on something,
+    and one that is `R` with many ticks was working. A server once did
+    nothing for twenty seconds with a stall dump cut short, and nothing
+    left could say which. Lillecarl/pyterm#1019.
+    """
+    lines = []
+    for pid in _the_tree_under(roots):
+        try:
+            tasks = os.listdir("/proc/%d/task" % pid)
+        except OSError:
+            continue
+        for task in tasks:
+            where = Path("/proc/%d/task/%s" % (pid, task))
+            try:
+                stat = (where / "stat").read_text()
+                name = (where / "comm").read_text().strip()
+                wchan = (where / "wchan").read_text().strip() or "-"
+            except OSError:
+                continue
+            fields = _after_the_command(stat)
+            lines.append(
+                "  %d/%s %s %s, %d ticks, waits in %s"
+                % (pid, task, name, fields[0], int(fields[11]) + int(fields[12]), wchan)
+            )
+    return "\n".join(lines) or "  no process is left"
+
+
 def how_busy(roots):
     """
     How much of the tree that draws a picture is still working.
@@ -362,7 +395,10 @@ class Seat:
                     APPEAR_TIMEOUT,
                 )
             except TimeoutError as reason:
-                raise RuntimeError("%s of %s\n%s" % (reason, name, _tail(shown.log))) from None
+                raise RuntimeError(
+                    "%s of %s\nWhat its processes do:\n%s\n%s"
+                    % (reason, name, what_the_tree_does(shown.roots), _tail(shown.log))
+                ) from None
             self._reset(shown, work)
         except BaseException:
             stack.close()
@@ -618,7 +654,11 @@ class Seat:
                         APPEAR_TIMEOUT,
                     )
                 except TimeoutError as reason:
-                    raise RuntimeError("%s: %s\n%s" % (what, reason, _tail(log_path))) from None
+                    shown, running, _ended = ran[-1]
+                    raise RuntimeError(
+                        "%s: %s\nWhat its processes do:\n%s\n%s"
+                        % (what, reason, what_the_tree_does([*shown.roots, running.backend.pid]), _tail(log_path))
+                    ) from None
             viewers = [proxies[served].viewers[0 if apart else number] for number, served in enumerate(sockets)]
 
             def started(served, count, viewer, answered, size=None):
