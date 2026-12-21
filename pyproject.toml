@@ -48,10 +48,14 @@ docs = ["sphinx", "myst-parser", "furo"]
 # package does. The ceiling imports every module, so the suite that judges
 # it needs pywayland on the path -- and a repository that only wants a seat
 # fixture should not install a Wayland binding to get one.
+#
+# tether is here for the same reason: `fair_tether` patches it, and a
+# suite that has no tether has nothing to patch.
 test = [
     "anyio",
     "pytest",
     "pywayland",
+    "tether",
 ]
 
 [project.urls]
@@ -67,6 +71,11 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["pyterm_pytest"]
+
+# At the root of site-packages, where python runs a `.pth` at start:
+# `fair_tether` reaches the processes a suite starts. Lillecarl/pyterm#1147.
+[tool.hatch.build.targets.wheel.force-include]
+"pyterm_pytest/fair_tether.pth" = "pyterm_pytest_fair_tether.pth"
 
 [tool.pytest.ini_options]
 # A coroutine test runs with no mark on it.
@@ -355,4 +364,4 @@ select = [
 # an installed sibling sorts one way in the dev shell and the other
 # in the sandbox.
 known-first-party = ["pyterm_pytest"]
-known-third-party = ["fairclock", "ptyhost", "pyte"]
+known-third-party = ["fairclock", "ptyhost", "pyte", "tether"]

@@ -1,0 +1,1 @@
+import os; os.environ.get("PYTERM_FAIR_TETHER") and __import__("pyterm_pytest.fair_tether").fair_tether.install()
